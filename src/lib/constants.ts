@@ -1,0 +1,4 @@
+export const QUIZ_CONFIG = {
+  QUESTIONS_PER_QUIZ: 10,
+  DEFAULT_TIME_LIMIT_SECONDS: 15,
+} as const;
