@@ -1,37 +1,29 @@
-import { createClient } from "@/lib/supabase/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { getLevel } from "@/lib/scoring";
 import { redirect } from "next/navigation";
 import LogoutButton from "@/components/auth/logout-button";
 
 export default async function ProfilePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const session = await auth();
+  if (!session) redirect("/login");
 
-  if (!user) redirect("/login");
+  const profile = await prisma.profile.findUnique({
+    where: { id: session.user.id },
+  });
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .single();
+  const quizzesPlayed = await prisma.quizSession.count({
+    where: { userId: session.user.id, finishedAt: { not: null } },
+  });
 
-  const { count: quizzesPlayed } = await supabase
-    .from("quiz_sessions")
-    .select("*", { count: "exact", head: true })
-    .eq("user_id", user.id)
-    .not("finished_at", "is", null);
+  const recentSessions = await prisma.quizSession.findMany({
+    where: { userId: session.user.id, finishedAt: { not: null } },
+    include: { category: { select: { name: true, icon: true } } },
+    orderBy: { finishedAt: "desc" },
+    take: 5,
+  });
 
-  const { data: recentSessions } = await supabase
-    .from("quiz_sessions")
-    .select("*, categories(name, icon)")
-    .eq("user_id", user.id)
-    .not("finished_at", "is", null)
-    .order("finished_at", { ascending: false })
-    .limit(5);
-
-  const levelInfo = getLevel(profile?.total_points ?? 0);
+  const levelInfo = getLevel(profile?.totalPoints ?? 0);
 
   return (
     <div className="px-6 pt-8">
@@ -42,7 +34,7 @@ export default async function ProfilePage() {
         </div>
         <div>
           <h1 className="text-xl font-bold">
-            {profile?.display_name ?? profile?.username}
+            {profile?.displayName ?? profile?.username}
           </h1>
           <p className="text-sm text-gray-500">@{profile?.username}</p>
         </div>
@@ -52,12 +44,12 @@ export default async function ProfilePage() {
       <div className="mb-6 grid grid-cols-3 gap-3">
         <div className="rounded-xl bg-white p-4 text-center shadow-sm border border-gray-100">
           <p className="text-xl font-bold text-primary">
-            {profile?.total_points ?? 0}
+            {profile?.totalPoints ?? 0}
           </p>
           <p className="text-xs text-gray-500">Points</p>
         </div>
         <div className="rounded-xl bg-white p-4 text-center shadow-sm border border-gray-100">
-          <p className="text-xl font-bold text-primary">{quizzesPlayed ?? 0}</p>
+          <p className="text-xl font-bold text-primary">{quizzesPlayed}</p>
           <p className="text-xs text-gray-500">Quizzes</p>
         </div>
         <div className="rounded-xl bg-white p-4 text-center shadow-sm border border-gray-100">
@@ -70,33 +62,31 @@ export default async function ProfilePage() {
 
       {/* Recent Quizzes */}
       <h2 className="mb-3 text-lg font-semibold">Recent Quizzes</h2>
-      {recentSessions && recentSessions.length > 0 ? (
+      {recentSessions.length > 0 ? (
         <div className="space-y-2 mb-8">
-          {recentSessions.map((session) => (
+          {recentSessions.map((s) => (
             <div
-              key={session.id}
+              key={s.id}
               className="flex items-center justify-between rounded-xl bg-white p-3 shadow-sm border border-gray-100"
             >
               <div className="flex items-center gap-3">
-                <span className="text-2xl">
-                  {(session.categories as { icon: string } | null)?.icon ?? "?"}
-                </span>
+                <span className="text-2xl">{s.category?.icon ?? "?"}</span>
                 <div>
                   <p className="font-medium text-sm">
-                    {(session.categories as { name: string } | null)?.name ?? "Quiz"}
+                    {s.category?.name ?? "Quiz"}
                   </p>
                   <p className="text-xs text-gray-500">
-                    {session.correct_answers}/{session.total_questions} correct
+                    {s.correctAnswers}/{s.totalQuestions} correct
                   </p>
                 </div>
               </div>
               <span
                 className={`font-bold text-sm ${
-                  session.points_earned >= 0 ? "text-green-600" : "text-red-500"
+                  s.pointsEarned >= 0 ? "text-green-600" : "text-red-500"
                 }`}
               >
-                {session.points_earned > 0 ? "+" : ""}
-                {session.points_earned}
+                {s.pointsEarned > 0 ? "+" : ""}
+                {s.pointsEarned}
               </span>
             </div>
           ))}

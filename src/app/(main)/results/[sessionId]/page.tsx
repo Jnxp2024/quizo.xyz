@@ -1,4 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 
@@ -8,32 +9,27 @@ export default async function ResultsPage({
   params: Promise<{ sessionId: string }>;
 }) {
   const { sessionId } = await params;
-  const supabase = await createClient();
+  const session = await auth();
+  if (!session) return null;
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const quizSession = await prisma.quizSession.findUnique({
+    where: { id: sessionId, userId: session.user.id },
+    include: { category: { select: { name: true, icon: true } } },
+  });
 
-  const { data: session } = await supabase
-    .from("quiz_sessions")
-    .select("*, categories(name, icon)")
-    .eq("id", sessionId)
-    .eq("user_id", user?.id)
-    .single();
-
-  if (!session) notFound();
+  if (!quizSession) notFound();
 
   // Mark session as finished
-  if (!session.finished_at) {
-    await supabase
-      .from("quiz_sessions")
-      .update({ finished_at: new Date().toISOString() })
-      .eq("id", sessionId);
+  if (!quizSession.finishedAt) {
+    await prisma.quizSession.update({
+      where: { id: sessionId },
+      data: { finishedAt: new Date() },
+    });
   }
 
   const accuracy =
-    session.total_questions > 0
-      ? Math.round((session.correct_answers / session.total_questions) * 100)
+    quizSession.totalQuestions > 0
+      ? Math.round((quizSession.correctAnswers / quizSession.totalQuestions) * 100)
       : 0;
 
   return (
@@ -47,12 +43,12 @@ export default async function ResultsPage({
 
         <h1 className="mb-2 text-2xl font-bold">Quiz Complete!</h1>
         <p className="mb-8 text-gray-500">
-          {(session.categories as { name: string; icon: string } | null)?.name ?? "Quiz"} Results
+          {quizSession.category?.name ?? "Quiz"} Results
         </p>
 
         {/* Score Card */}
         <div className="mb-6 rounded-2xl bg-primary p-6 text-white">
-          <p className="text-4xl font-bold">{session.points_earned}</p>
+          <p className="text-4xl font-bold">{quizSession.pointsEarned}</p>
           <p className="text-sm text-white/70">Points Earned</p>
         </div>
 
@@ -60,13 +56,13 @@ export default async function ResultsPage({
         <div className="mb-8 grid grid-cols-3 gap-3">
           <div className="rounded-xl bg-green-50 p-3">
             <p className="text-xl font-bold text-green-600">
-              {session.correct_answers}
+              {quizSession.correctAnswers}
             </p>
             <p className="text-xs text-green-500">Correct</p>
           </div>
           <div className="rounded-xl bg-red-50 p-3">
             <p className="text-xl font-bold text-red-600">
-              {session.wrong_answers}
+              {quizSession.wrongAnswers}
             </p>
             <p className="text-xs text-red-500">Wrong</p>
           </div>

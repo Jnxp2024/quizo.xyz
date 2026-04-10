@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  email          String   @unique
+  hashedPassword String   @map("hashed_password")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  profile        Profile?
+
+  @@map("users")
+}
+
+model Profile {
+  id          String   @id @db.Uuid
+  user        User     @relation(fields: [id], references: [id], onDelete: Cascade)
+  username    String   @unique
+  displayName String?  @map("display_name")
+  avatarUrl   String?  @map("avatar_url")
+  totalPoints Int      @default(0) @map("total_points")
+  level       Int      @default(1)
+  role        String   @default("user")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  quizSessions     QuizSession[]
+  answers          Answer[]
+  weeklyRankings   WeeklyRanking[]
+  createdQuestions  Question[]      @relation("CreatedBy")
+
+  @@index([totalPoints(sort: Desc)], map: "idx_profiles_points")
+  @@map("profiles")
+}
+
+model Category {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  icon      String?
+  color     String?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  questions    Question[]
+  quizSessions QuizSession[]
+
+  @@map("categories")
+}
+
+model Question {
+  id               String    @id @default(uuid()) @db.Uuid
+  categoryId       String?   @map("category_id") @db.Uuid
+  category         Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  type             String
+  difficulty       String    @default("medium")
+  questionText     String    @map("question_text")
+  options          Json?
+  correctAnswer    String    @map("correct_answer")
+  basePoints       Int       @default(10) @map("base_points")
+  timeLimitSeconds Int       @default(15) @map("time_limit_seconds")
+  explanation      String?
+  isActive         Boolean   @default(true) @map("is_active")
+  createdBy        String?   @map("created_by") @db.Uuid
+  creator          Profile?  @relation("CreatedBy", fields: [createdBy], references: [id])
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  answers Answer[]
+
+  @@index([categoryId], map: "idx_questions_category")
+  @@map("questions")
+}
+
+model QuizSession {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  user           Profile   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId     String?   @map("category_id") @db.Uuid
+  category       Category? @relation(fields: [categoryId], references: [id])
+  totalQuestions  Int       @default(0) @map("total_questions")
+  correctAnswers Int       @default(0) @map("correct_answers")
+  wrongAnswers   Int       @default(0) @map("wrong_answers")
+  timedOut       Int       @default(0) @map("timed_out")
+  pointsEarned   Int       @default(0) @map("points_earned")
+  startedAt      DateTime  @default(now()) @map("started_at") @db.Timestamptz
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz
+
+  answers Answer[]
+
+  @@index([userId], map: "idx_quiz_sessions_user")
+  @@map("quiz_sessions")
+}
+
+model Answer {
+  id            String      @id @default(uuid()) @db.Uuid
+  sessionId     String      @map("session_id") @db.Uuid
+  session       QuizSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  questionId    String      @map("question_id") @db.Uuid
+  question      Question    @relation(fields: [questionId], references: [id])
+  userId        String      @map("user_id") @db.Uuid
+  user          Profile     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAnswer    String?     @map("user_answer")
+  isCorrect     Boolean     @map("is_correct")
+  timeTakenMs   Int?        @map("time_taken_ms")
+  pointsAwarded Int         @default(0) @map("points_awarded")
+  answeredAt    DateTime    @default(now()) @map("answered_at") @db.Timestamptz
+
+  @@index([userId], map: "idx_answers_user")
+  @@index([sessionId], map: "idx_answers_session")
+  @@map("answers")
+}
+
+model WeeklyRanking {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  user          Profile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekStart     DateTime @map("week_start") @db.Date
+  weekEnd       DateTime @map("week_end") @db.Date
+  pointsEarned  Int      @default(0) @map("points_earned")
+  rank          Int?
+  quizzesPlayed Int      @default(0) @map("quizzes_played")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([userId, weekStart])
+  @@index([weekStart, pointsEarned(sort: Desc)], map: "idx_weekly_rankings_week")
+  @@map("weekly_rankings")
+}

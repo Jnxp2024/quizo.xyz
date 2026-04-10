@@ -1,25 +1,19 @@
-import { createAdminClient } from "@/lib/supabase/admin";
+import { prisma } from "@/lib/prisma";
 
 export default async function AdminDashboardPage() {
-  const supabase = createAdminClient();
-
-  const [
-    { count: questionCount },
-    { count: categoryCount },
-    { count: userCount },
-    { count: sessionCount },
-  ] = await Promise.all([
-    supabase.from("questions").select("*", { count: "exact", head: true }),
-    supabase.from("categories").select("*", { count: "exact", head: true }),
-    supabase.from("profiles").select("*", { count: "exact", head: true }),
-    supabase.from("quiz_sessions").select("*", { count: "exact", head: true }),
-  ]);
+  const [questionCount, categoryCount, userCount, sessionCount] =
+    await Promise.all([
+      prisma.question.count(),
+      prisma.category.count(),
+      prisma.profile.count(),
+      prisma.quizSession.count(),
+    ]);
 
   const stats = [
-    { label: "Questions", value: questionCount ?? 0 },
-    { label: "Categories", value: categoryCount ?? 0 },
-    { label: "Users", value: userCount ?? 0 },
-    { label: "Quizzes Played", value: sessionCount ?? 0 },
+    { label: "Questions", value: questionCount },
+    { label: "Categories", value: categoryCount },
+    { label: "Users", value: userCount },
+    { label: "Quizzes Played", value: sessionCount },
   ];
 
   return (

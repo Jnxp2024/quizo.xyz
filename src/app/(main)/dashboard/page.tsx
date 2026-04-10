@@ -1,27 +1,24 @@
-import { createClient } from "@/lib/supabase/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { getLevel } from "@/lib/scoring";
 import Link from "next/link";
 
 export default async function DashboardPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const session = await auth();
+  if (!session) return null;
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user?.id)
-    .single();
+  const profile = await prisma.profile.findUnique({
+    where: { id: session.user.id },
+  });
 
-  const levelInfo = getLevel(profile?.total_points ?? 0);
+  const levelInfo = getLevel(profile?.totalPoints ?? 0);
 
   return (
     <div className="px-6 pt-8">
       <div className="mb-8">
         <p className="text-gray-500">Welcome back,</p>
         <h1 className="text-2xl font-bold">
-          {profile?.display_name ?? profile?.username ?? "Player"}
+          {profile?.displayName ?? profile?.username ?? "Player"}
         </h1>
       </div>
 
@@ -30,7 +27,7 @@ export default async function DashboardPage() {
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm text-white/70">Total Points</p>
-            <p className="text-3xl font-bold">{profile?.total_points ?? 0}</p>
+            <p className="text-3xl font-bold">{profile?.totalPoints ?? 0}</p>
           </div>
           <div className="text-right">
             <p className="text-sm text-white/70">Level {levelInfo.level}</p>
@@ -41,13 +38,13 @@ export default async function DashboardPage() {
           <div className="mt-4">
             <div className="flex justify-between text-xs text-white/70 mb-1">
               <span>Progress</span>
-              <span>{profile?.total_points ?? 0} / {levelInfo.nextLevelAt}</span>
+              <span>{profile?.totalPoints ?? 0} / {levelInfo.nextLevelAt}</span>
             </div>
             <div className="h-2 rounded-full bg-white/20">
               <div
                 className="h-2 rounded-full bg-white transition-all"
                 style={{
-                  width: `${Math.min(100, ((profile?.total_points ?? 0) / levelInfo.nextLevelAt) * 100)}%`,
+                  width: `${Math.min(100, ((profile?.totalPoints ?? 0) / levelInfo.nextLevelAt) * 100)}%`,
                 }}
               />
             </div>

@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import StartQuizButton from "@/components/quiz/start-quiz-button";
 
@@ -8,31 +8,23 @@ export default async function CategoryPage({
   params: Promise<{ categorySlug: string }>;
 }) {
   const { categorySlug } = await params;
-  const supabase = await createClient();
 
-  const { data: category } = await supabase
-    .from("categories")
-    .select("*")
-    .eq("slug", categorySlug)
-    .eq("is_active", true)
-    .single();
+  const category = await prisma.category.findUnique({
+    where: { slug: categorySlug },
+  });
 
-  if (!category) notFound();
+  if (!category || !category.isActive) notFound();
 
-  const { count } = await supabase
-    .from("questions")
-    .select("*", { count: "exact", head: true })
-    .eq("category_id", category.id)
-    .eq("is_active", true);
+  const count = await prisma.question.count({
+    where: { categoryId: category.id, isActive: true },
+  });
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-6">
       <div className="w-full max-w-sm text-center">
         <span className="text-6xl mb-4 block">{category.icon ?? "?"}</span>
         <h1 className="text-2xl font-bold mb-2">{category.name}</h1>
-        <p className="text-gray-500 mb-8">
-          {count ?? 0} questions available
-        </p>
+        <p className="text-gray-500 mb-8">{count} questions available</p>
 
         <div className="mb-8 grid grid-cols-3 gap-4 text-sm">
           <div className="rounded-xl bg-green-50 p-3">

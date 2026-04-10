@@ -1,28 +1,29 @@
-import { createClient } from "@/lib/supabase/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { getLevel } from "@/lib/scoring";
 
 export default async function LeaderboardPage() {
-  const supabase = await createClient();
+  const session = await auth();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const topUsers = await prisma.profile.findMany({
+    orderBy: { totalPoints: "desc" },
+    take: 50,
+    select: {
+      id: true,
+      username: true,
+      displayName: true,
+      totalPoints: true,
+    },
+  });
 
-  // All-time leaderboard
-  const { data: topUsers } = await supabase
-    .from("profiles")
-    .select("id, username, display_name, total_points")
-    .order("total_points", { ascending: false })
-    .limit(50);
-
-  const currentUserRank = topUsers?.findIndex((u) => u.id === user?.id);
+  const currentUserRank = topUsers.findIndex((u) => u.id === session?.user.id);
 
   return (
     <div className="px-6 pt-8">
       <h1 className="mb-6 text-2xl font-bold">Leaderboard</h1>
 
       {/* Top 3 Podium */}
-      {topUsers && topUsers.length >= 3 && (
+      {topUsers.length >= 3 && (
         <div className="mb-6 flex items-end justify-center gap-3">
           {/* 2nd Place */}
           <div className="flex flex-col items-center">
@@ -30,7 +31,7 @@ export default async function LeaderboardPage() {
               {topUsers[1].username?.[0]?.toUpperCase() ?? "?"}
             </div>
             <p className="text-xs font-medium truncate max-w-[70px]">
-              {topUsers[1].display_name ?? topUsers[1].username}
+              {topUsers[1].displayName ?? topUsers[1].username}
             </p>
             <div className="mt-1 flex h-16 w-20 items-center justify-center rounded-t-xl bg-gray-200">
               <span className="text-lg font-bold text-gray-600">2</span>
@@ -43,7 +44,7 @@ export default async function LeaderboardPage() {
               {topUsers[0].username?.[0]?.toUpperCase() ?? "?"}
             </div>
             <p className="text-xs font-semibold truncate max-w-[70px]">
-              {topUsers[0].display_name ?? topUsers[0].username}
+              {topUsers[0].displayName ?? topUsers[0].username}
             </p>
             <div className="mt-1 flex h-24 w-20 items-center justify-center rounded-t-xl bg-yellow-200">
               <span className="text-xl font-bold text-yellow-700">1</span>
@@ -56,7 +57,7 @@ export default async function LeaderboardPage() {
               {topUsers[2].username?.[0]?.toUpperCase() ?? "?"}
             </div>
             <p className="text-xs font-medium truncate max-w-[70px]">
-              {topUsers[2].display_name ?? topUsers[2].username}
+              {topUsers[2].displayName ?? topUsers[2].username}
             </p>
             <div className="mt-1 flex h-12 w-20 items-center justify-center rounded-t-xl bg-orange-100">
               <span className="text-lg font-bold text-orange-600">3</span>
@@ -67,9 +68,9 @@ export default async function LeaderboardPage() {
 
       {/* Full List */}
       <div className="space-y-2">
-        {topUsers?.map((userItem, index) => {
-          const level = getLevel(userItem.total_points);
-          const isCurrentUser = userItem.id === user?.id;
+        {topUsers.map((userItem, index) => {
+          const level = getLevel(userItem.totalPoints);
+          const isCurrentUser = userItem.id === session?.user.id;
 
           return (
             <div
@@ -88,7 +89,7 @@ export default async function LeaderboardPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-medium truncate">
-                  {userItem.display_name ?? userItem.username}
+                  {userItem.displayName ?? userItem.username}
                   {isCurrentUser && (
                     <span className="ml-1 text-xs text-primary">(you)</span>
                   )}
@@ -96,20 +97,20 @@ export default async function LeaderboardPage() {
                 <p className="text-xs text-gray-500">{level.title}</p>
               </div>
               <span className="font-bold text-primary">
-                {userItem.total_points}
+                {userItem.totalPoints}
               </span>
             </div>
           );
         })}
       </div>
 
-      {(!topUsers || topUsers.length === 0) && (
+      {topUsers.length === 0 && (
         <p className="py-12 text-center text-gray-500">
           No players yet. Be the first!
         </p>
       )}
 
-      {currentUserRank !== undefined && currentUserRank === -1 && (
+      {currentUserRank === -1 && (
         <div className="mt-4 rounded-xl bg-gray-50 p-4 text-center text-sm text-gray-500">
           Play quizzes to appear on the leaderboard!
         </div>

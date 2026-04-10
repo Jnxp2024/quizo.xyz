@@ -1,29 +1,21 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 async function isAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return false;
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
+  const session = await auth();
+  if (!session) return false;
+  const profile = await prisma.profile.findUnique({
+    where: { id: session.user.id },
+    select: { role: true },
+  });
   return profile?.role === "admin";
 }
 
 export async function GET() {
-  const supabase = createAdminClient();
-  const { data: categories } = await supabase
-    .from("categories")
-    .select("*")
-    .order("name");
+  const categories = await prisma.category.findMany({
+    orderBy: { name: "asc" },
+  });
 
   return NextResponse.json({ categories });
 }
@@ -34,29 +26,29 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const supabase = createAdminClient();
 
   const slug = body.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 
-  const { data, error } = await supabase
-    .from("categories")
-    .insert({
-      name: body.name,
-      slug,
-      icon: body.icon,
-      color: body.color,
-    })
-    .select()
-    .single();
+  try {
+    const category = await prisma.category.create({
+      data: {
+        name: body.name,
+        slug,
+        icon: body.icon,
+        color: body.color,
+      },
+    });
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ category });
+  } catch (error) {
+    return NextResponse.json(
+      { error: String(error) },
+      { status: 400 }
+    );
   }
-
-  return NextResponse.json({ category: data });
 }
 
 export async function DELETE(request: Request) {
@@ -71,8 +63,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Missing category id" }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
-  await supabase.from("categories").delete().eq("id", id);
+  await prisma.category.delete({ where: { id } });
 
   return NextResponse.json({ success: true });
 }

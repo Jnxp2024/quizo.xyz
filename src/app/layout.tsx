@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import SessionProvider from "@/components/providers/session-provider";
 import "./globals.css";
 
 const inter = Inter({
@@ -11,7 +12,6 @@ export const metadata: Metadata = {
   title: "Quizo - Test Your Knowledge",
   description:
     "Answer quiz questions, earn points, climb the leaderboard, and win weekly prizes!",
-  manifest: "/manifest.json",
 };
 
 export const viewport: Viewport = {
@@ -30,7 +30,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-gray-50 text-gray-900 font-sans">
-        {children}
+        <SessionProvider>{children}</SessionProvider>
       </body>
     </html>
   );

@@ -1,14 +1,12 @@
-import { createAdminClient } from "@/lib/supabase/admin";
+import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import DeleteQuestionButton from "@/components/admin/delete-question-button";
 
 export default async function AdminQuestionsPage() {
-  const supabase = createAdminClient();
-
-  const { data: questions } = await supabase
-    .from("questions")
-    .select("*, categories(name)")
-    .order("created_at", { ascending: false });
+  const questions = await prisma.question.findMany({
+    include: { category: { select: { name: true } } },
+    orderBy: { createdAt: "desc" },
+  });
 
   return (
     <div className="px-6 pt-6">
@@ -22,7 +20,7 @@ export default async function AdminQuestionsPage() {
         </Link>
       </div>
 
-      {questions && questions.length > 0 ? (
+      {questions.length > 0 ? (
         <div className="space-y-2">
           {questions.map((q) => (
             <div
@@ -32,7 +30,7 @@ export default async function AdminQuestionsPage() {
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-sm truncate">
-                    {q.question_text}
+                    {q.questionText}
                   </p>
                   <div className="mt-1 flex gap-2">
                     <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
@@ -50,7 +48,7 @@ export default async function AdminQuestionsPage() {
                       {q.difficulty}
                     </span>
                     <span className="rounded bg-purple-100 px-2 py-0.5 text-xs text-purple-600">
-                      {(q.categories as { name: string } | null)?.name ?? "—"}
+                      {q.category?.name ?? "—"}
                     </span>
                   </div>
                 </div>

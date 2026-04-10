@@ -1,20 +1,14 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 async function isAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return false;
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
+  const session = await auth();
+  if (!session) return false;
+  const profile = await prisma.profile.findUnique({
+    where: { id: session.user.id },
+    select: { role: true },
+  });
   return profile?.role === "admin";
 }
 
@@ -23,11 +17,10 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
-  const supabase = createAdminClient();
-  const { data: questions } = await supabase
-    .from("questions")
-    .select("*, categories(name)")
-    .order("created_at", { ascending: false });
+  const questions = await prisma.question.findMany({
+    include: { category: { select: { name: true } } },
+    orderBy: { createdAt: "desc" },
+  });
 
   return NextResponse.json({ questions });
 }
@@ -38,28 +31,28 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const supabase = createAdminClient();
 
-  const { data, error } = await supabase
-    .from("questions")
-    .insert({
-      type: body.type,
-      question_text: body.question_text,
-      category_id: body.category_id,
-      difficulty: body.difficulty,
-      options: body.options,
-      correct_answer: body.correct_answer,
-      time_limit_seconds: body.time_limit_seconds,
-      explanation: body.explanation,
-    })
-    .select()
-    .single();
+  try {
+    const question = await prisma.question.create({
+      data: {
+        type: body.type,
+        questionText: body.question_text,
+        categoryId: body.category_id,
+        difficulty: body.difficulty,
+        options: body.options,
+        correctAnswer: body.correct_answer,
+        timeLimitSeconds: body.time_limit_seconds,
+        explanation: body.explanation,
+      },
+    });
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ question });
+  } catch (error) {
+    return NextResponse.json(
+      { error: String(error) },
+      { status: 400 }
+    );
   }
-
-  return NextResponse.json({ question: data });
 }
 
 export async function DELETE(request: Request) {
@@ -74,8 +67,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Missing question id" }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
-  await supabase.from("questions").delete().eq("id", id);
+  await prisma.question.delete({ where: { id } });
 
   return NextResponse.json({ success: true });
 }

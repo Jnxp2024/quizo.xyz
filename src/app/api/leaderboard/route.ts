@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/prisma";
 
 export async function GET() {
-  const supabase = await createClient();
-
-  const { data: leaderboard } = await supabase
-    .from("profiles")
-    .select("id, username, display_name, total_points")
-    .order("total_points", { ascending: false })
-    .limit(100);
+  const leaderboard = await prisma.profile.findMany({
+    orderBy: { totalPoints: "desc" },
+    take: 100,
+    select: {
+      id: true,
+      username: true,
+      displayName: true,
+      totalPoints: true,
+    },
+  });
 
   return NextResponse.json({ leaderboard });
 }

@@ -1,19 +1,17 @@
-import { createClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
 export default async function QuizCategoriesPage() {
-  const supabase = await createClient();
-  const { data: categories } = await supabase
-    .from("categories")
-    .select("*")
-    .eq("is_active", true)
-    .order("name");
+  const categories = await prisma.category.findMany({
+    where: { isActive: true },
+    orderBy: { name: "asc" },
+  });
 
   return (
     <div className="px-6 pt-8">
       <h1 className="mb-6 text-2xl font-bold">Choose a Category</h1>
 
-      {!categories || categories.length === 0 ? (
+      {categories.length === 0 ? (
         <p className="text-center text-gray-500 py-12">
           No categories available yet. Check back soon!
         </p>

@@ -1,14 +1,13 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
+import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
 export default function LogoutButton() {
   const router = useRouter();
-  const supabase = createClient();
 
   async function handleLogout() {
-    await supabase.auth.signOut();
+    await signOut({ redirect: false });
     router.push("/");
     router.refresh();
   }
