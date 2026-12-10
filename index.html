@@ -28,6 +28,7 @@ label.ck{display:flex;align-items:center;gap:6px;border:1px solid var(--line);bo
 label.ck input{width:18px;height:18px;margin:0}
 .c.called label.ck{background:#EAF1FF;border-color:var(--blue)}
 .b-a.on{background:var(--green);border-color:var(--green);color:#fff}.b-r.on{background:var(--red);border-color:var(--red);color:#fff}
+.web{margin-top:9px;font-size:13px;color:var(--mut)}.web button{padding:6px 11px}.web button.on{background:var(--navy);border-color:var(--navy);color:#fff}.web input{margin-top:7px}
 .extra{margin-top:9px;display:grid;gap:7px}.extra label{font-size:12px;color:var(--mut)}
 .empty{text-align:center;color:var(--mut);padding:40px 0}
 footer{text-align:center;color:var(--mut);font-size:11.5px;padding:0 14px 30px}
@@ -40,6 +41,7 @@ footer{text-align:center;color:var(--mut);font-size:11.5px;padding:0 14px 30px}
 <select id="fE"><option value="">All emirates</option></select>
 <select id="fC"><option value="">All categories</option></select>
 <select id="fS" style="grid-column:1/-1"><option value="">All statuses</option><option value="todo">Not called yet</option><option value="called">Called</option><option value="pending">Called, no result yet</option><option value="acc">Accepted</option><option value="rej">Rejected</option></select>
+<select id="fW" style="grid-column:1/-1"><option value="">Website: all</option><option value="yes">Has website</option><option value="no">No website</option><option value="unk">Website not checked yet</option></select>
 <div class="tools"><span id="cnt"></span><button id="exp">Export results (CSV)</button></div>
 </div>
 <div id="list"></div>
@@ -68,9 +70,12 @@ function card(d){const s=S[d.id]||{};
 <div class="row"><a class="call" href="tel:${d.p.replace(/[^+\d]/g,"")}">📞 ${esc(d.p)}</a><a class="map" target="_blank" rel="noopener" href="https://www.google.com/maps/place/?q=place_id:${d.id}">Map</a></div>
 <div class="row" style="margin-top:9px"><label class="ck"><input type="checkbox" data-f="called"${s.called?" checked":""}>Called</label>
 <button class="b-a${s.res==="acc"?" on":""}" data-res="acc">✓ Accept</button><button class="b-r${s.res==="rej"?" on":""}" data-res="rej">✕ Reject</button></div>
-<div class="x">${extra(d,s)}</div></div>`}
+<div class="row web"><span>Website?</span><button class="${s.web==="yes"?"on":""}" data-web="yes">Has website</button><button class="${s.web==="no"?"on":""}" data-web="no">No website</button></div>
+<div class="w">${webx(s)}</div><div class="x">${extra(d,s)}</div></div>`}
+function webx(s){return s.web==="yes"?`<div class="web"><input data-f="url" inputmode="url" placeholder="Website address (for the free test)" value="${esc(s.url)}"></div>`:""}
 function match(d){const s=S[d.id]||{},q=$("q").value.trim().toLowerCase(),f=$("fS").value;
  if($("fE").value&&d.e!==$("fE").value)return false;if($("fC").value&&d.c!==$("fC").value)return false;
+ const w=$("fW").value;if(w==="unk"&&s.web)return false;if((w==="yes"||w==="no")&&s.web!==w)return false;
  if(q&&!(d.n+" "+d.p+" "+d.a).toLowerCase().includes(q))return false;
  if(f==="todo")return !s.called;if(f==="called")return !!s.called;if(f==="pending")return s.called&&!s.res;if(f==="acc"||f==="rej")return s.res===f;return true}
 function render(){const v=D.filter(match);$("cnt").textContent=v.length+" shown";
@@ -79,16 +84,18 @@ const byId={};D.forEach(d=>byId[d.id]=d);
 function refresh(el){const d=byId[el.dataset.id],s=S[d.id]||{};el.className="c "+cls(s);
  el.querySelector("[data-f=called]").checked=!!s.called;
  el.querySelector(".b-a").classList.toggle("on",s.res==="acc");el.querySelector(".b-r").classList.toggle("on",s.res==="rej");
+ el.querySelectorAll("[data-web]").forEach(b=>b.classList.toggle("on",s.web===b.dataset.web));el.querySelector(".w").innerHTML=webx(s);
  el.querySelector(".x").innerHTML=extra(d,s);stats()}
-$("list").addEventListener("click",e=>{const b=e.target.closest("button[data-res]");if(!b)return;const el=b.closest(".c"),s=st(el.dataset.id);
+$("list").addEventListener("click",e=>{const wb=e.target.closest("button[data-web]");if(wb){const el=wb.closest(".c"),s=st(el.dataset.id);s.web=s.web===wb.dataset.web?"":wb.dataset.web;save();refresh(el);return}
+ const b=e.target.closest("button[data-res]");if(!b)return;const el=b.closest(".c"),s=st(el.dataset.id);
  s.res=s.res===b.dataset.res?"":b.dataset.res;if(s.res){s.called=true;s.t=s.t||new Date().toISOString()}save();refresh(el)});
 $("list").addEventListener("change",e=>{const f=e.target.dataset.f;if(!f)return;const el=e.target.closest(".c"),s=st(el.dataset.id);
  if(f==="called"){s.called=e.target.checked;if(s.called)s.t=s.t||new Date().toISOString();else{s.res="";}save();refresh(el)}else{s[f]=e.target.value;save()}});
 $("list").addEventListener("input",e=>{const f=e.target.dataset.f;if(!f||f==="called")return;st(e.target.closest(".c").dataset.id)[f]=e.target.value;save()});
-["q","fE","fC","fS"].forEach(i=>$(i).addEventListener("input",render));
+["q","fE","fC","fS","fW"].forEach(i=>$(i).addEventListener("input",render));
 $("exp").addEventListener("click",()=>{const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
- const rows=[["#","Business","Category","Emirate","Phone","Called","Result","Reject reason","Reject detail","Accepted - what they said","Contact person","Called at"]];
- D.forEach(d=>{const s=S[d.id]||{};rows.push([d.i,d.n,d.c,d.e,d.p,s.called?"Yes":"No",s.res==="acc"?"Accepted":s.res==="rej"?"Rejected":"",s.res==="rej"?s.reason:"",s.res==="rej"?s.rnote:"",s.res==="acc"?s.anote:"",s.res==="acc"?s.contact:"",s.t||""])});
+ const rows=[["#","Business","Category","Emirate","Phone","Website","Website address","Called","Result","Reject reason","Reject detail","Accepted - what they said","Contact person","Called at"]];
+ D.forEach(d=>{const s=S[d.id]||{};rows.push([d.i,d.n,d.c,d.e,d.p,s.web==="yes"?"Yes":s.web==="no"?"No":"",s.web==="yes"?s.url:"",s.called?"Yes":"No",s.res==="acc"?"Accepted":s.res==="rej"?"Rejected":"",s.res==="rej"?s.reason:"",s.res==="rej"?s.rnote:"",s.res==="acc"?s.anote:"",s.res==="acc"?s.contact:"",s.t||""])});
  const blob=new Blob(["﻿"+rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"});
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="tcs-call-results-"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(a);a.click();a.remove()});
 render();
